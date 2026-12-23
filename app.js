@@ -112,6 +112,7 @@
   let originalPhotoDataUrl = '';
   let currentQrPhotoThumb = '';
   let currentQrImageDataUrl = '';
+  let currentShortCode = '';
   let records = loadRecords();
   let translateTimer = null;
   let viewerRecord = null;
@@ -609,8 +610,57 @@
     return window.location.href.split('#')[0].split('?')[0];
   }
 
+  function getCardApiUrl() {
+    const base = getVerificationBaseUrl();
+    try {
+      const target = new URL(base);
+      if (target.protocol === 'http:' || target.protocol === 'https:') {
+        return `${target.origin}/api/card`;
+      }
+    } catch {
+      // Ignore invalid URL
+    }
+    return '/api/card';
+  }
+
+  function isCloudCodeValid(code) {
+    return typeof code === 'string' && /^[A-Za-z0-9]{6,16}$/.test(code);
+  }
+
+  function generateShortCode(length = 10) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    if (window.crypto && window.crypto.getRandomValues) {
+      const bytes = new Uint8Array(length);
+      window.crypto.getRandomValues(bytes);
+      for (let i = 0; i < length; i++) out += chars[bytes[i] % chars.length];
+    } else {
+      for (let i = 0; i < length; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+
+  async function saveCardToCloud(snap) {
+    try {
+      const apiUrl = getCardApiUrl();
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(snap)
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data && isCloudCodeValid(data.code) ? data.code.toUpperCase() : null;
+    } catch {
+      return null;
+    }
+  }
+
   function buildShareUrlForCard() {
     const base = getVerificationBaseUrl();
+    if (currentShortCode && isCloudCodeValid(currentShortCode)) {
+      return `${base}?${currentShortCode.toUpperCase()}`;
+    }
     const snap = getActiveCardSnapshot();
     const cleanField = (v) => String(v || '').replace(/\x1f/g, ' ');
     const packed = [
@@ -674,6 +724,7 @@
       fields[key].value = data[key] || '';
     });
     qrUrlInput.value = data.qrUrl || '';
+    currentShortCode = data.shortCode || '';
     currentPhotoDataUrl = data.photoDataUrl || '';
     originalPhotoDataUrl = data.photoDataUrl || '';
     currentQrImageDataUrl = data.qrImageDataUrl || '';
@@ -697,6 +748,7 @@
       profession: '',
       qrUrl: '',
       qrImageDataUrl: '',
+      shortCode: '',
       photoDataUrl: ''
     });
     photoInput.value = '';
@@ -1028,38 +1080,64 @@
 
   searchInput.addEventListener('input', renderTable);
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const payload = {
-      certNumber: fields.certNumber.value.trim(),
-      issuePlace: fields.issuePlace.value.trim(),
-      expiryDate: fields.expiryDate.value.trim(),
-      fullName: fields.fullName.value.trim(),
-      idNumber: fields.idNumber.value.trim(),
-      gender: fields.gender.value,
-      nationality: fields.nationality.value.trim(),
-      profession: fields.profession.value.trim(),
-      qrUrl: qrUrlInput.value.trim(),
-      qrImageDataUrl: currentQrImageDataUrl,
-      photoDataUrl: currentPhotoDataUrl
-    };
+    saveBtn.disabled = true;
+    try {
+      await ensureTranslationsForPreview();
 
-    const editingId = editingIdInput.value;
-    if (editingId) {
-      records = records.map((r) => (r.id === editingId ? { ...r, ...payload } : r));
-    } else {
-      const newId = 'card-' + Date.now();
-      editingIdInput.value = newId;
-      records.unshift({
-        id: newId,
-        ...payload,
-        createdAt: new Date().toISOString()
-      });
+      const editingId = editingIdInput.value;
+      const existing = editingId ? records.find((r) => r.id === editingId) : null;
+      const shortCode = (currentShortCode || existing?.shortCode || generateShortCode(10)).toUpperCase();
+      currentShortCode = shortCode;
+
+      const cardId = editingId || 'card-' + Date.now();
+      editingIdInput.value = cardId;
+
+      const payload = {
+        certNumber: fields.certNumber.value.trim(),
+        issuePlace: fields.issuePlace.value.trim(),
+        expiryDate: fields.expiryDate.value.trim(),
+        fullName: fields.fullName.value.trim(),
+        idNumber: fields.idNumber.value.trim(),
+        gender: fields.gender.value,
+        nationality: fields.nationality.value.trim(),
+        profession: fields.profession.value.trim(),
+        qrUrl: qrUrlInput.value.trim(),
+        qrImageDataUrl: currentQrImageDataUrl,
+        photoDataUrl: currentPhotoDataUrl,
+        shortCode
+      };
+
+      if (editingId) {
+        records = records.map((r) => (r.id === editingId ? { ...r, ...payload } : r));
+      } else {
+        records.unshift({
+          id: cardId,
+          ...payload,
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      persistRecords();
+      renderTable();
+
+      // Upload full card (including full-res photo) to Netlify Blobs under the 10-char short code
+      const snap = getActiveCardSnapshot();
+      snap.id = cardId;
+      snap.code = shortCode;
+      snap.ph = currentPhotoDataUrl || '';
+      const savedCode = await saveCardToCloud(snap);
+      if (savedCode) {
+        currentShortCode = savedCode;
+        records = records.map((r) => (r.id === cardId ? { ...r, shortCode: savedCode } : r));
+        persistRecords();
+      }
+
+      updatePreview();
+    } finally {
+      saveBtn.disabled = false;
     }
-
-    persistRecords();
-    renderTable();
-    updatePreview();
   });
 
   recordsBody.addEventListener('click', (e) => {
@@ -1180,7 +1258,50 @@
     });
   }
 
+  function extractQueryShortCode() {
+    const search = (window.location.search || '').replace(/^\?/, '').trim();
+    if (!search) return '';
+    if (isCloudCodeValid(search)) return search.toUpperCase();
+    const params = new URLSearchParams(window.location.search);
+    const paramCode = (params.get('code') || '').trim();
+    if (isCloudCodeValid(paramCode)) return paramCode.toUpperCase();
+    return '';
+  }
+
   function checkAndRenderViewerMode() {
+    const queryCode = extractQueryShortCode();
+    if (queryCode) {
+      document.body.classList.add('viewer-mode');
+      viewerShell.hidden = false;
+      viewerCards.innerHTML = '<div style="padding:24px;text-align:center;color:#00703C;font-weight:700;">جاري تحميل الشهادة...</div>';
+
+      const apiUrl = `${getCardApiUrl()}?code=${encodeURIComponent(queryCode)}`;
+      fetch(apiUrl, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error('not-found'))))
+        .then((rec) => renderViewerMode(rec))
+        .catch(() => {
+          // Fallback to localStorage record if viewing from same browser before deploy
+          const localRec = records.find((r) => (r.shortCode || '').toUpperCase() === queryCode);
+          if (localRec) {
+            renderViewerMode({
+              id: localRec.id,
+              c: localRec.certNumber,
+              i: localRec.issuePlace,
+              e: localRec.expiryDate,
+              n: localRec.fullName,
+              d: localRec.idNumber,
+              g: localRec.gender,
+              t: localRec.nationality,
+              p: localRec.profession,
+              ph: localRec.photoDataUrl || ''
+            });
+          } else {
+            viewerCards.innerHTML = '<div style="padding:24px;text-align:center;color:#C62828;font-weight:700;">لم يتم العثور على الشهادة</div>';
+          }
+        });
+      return true;
+    }
+
     const hash = window.location.hash || '';
     const isShort = hash.startsWith('#c=');
     const isLegacy = hash.startsWith('#card=');
