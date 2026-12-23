@@ -1035,6 +1035,17 @@
     cardBack.hidden = false;
   });
 
+  function generateUuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+      const r = (Math.random() * 16) | 0;
+      const v = ch === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
   printCardBtn.addEventListener('click', async () => {
     printCardBtn.disabled = true;
     try {
@@ -1050,7 +1061,7 @@
     printContainer.appendChild(frontClone);
     printContainer.appendChild(backClone);
     const prevTitle = document.title;
-    document.title = ' ';
+    document.title = generateUuid();
     window.addEventListener('afterprint', () => {
       document.title = prevTitle;
     }, { once: true });
