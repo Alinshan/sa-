@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إنشاء شهادة صحية | Health Certificate Creator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=24" />
+</head>
+<body>
+  <!-- Minimal Top Bar -->
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="emblem-badge" aria-hidden="true">
+          <img src="logo.png" alt="Riyadh Region Municipality Logo" class="emblem-svg" />
+        </div>
+        <div class="brand-text">
+          <h1 data-i18n="portalTitle">أمانة منطقة الرياض</h1>
+          <p>RIYADH REGION MUNICIPALITY</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="langToggle" class="btn btn-outline" type="button">English</button>
+        <button id="addNewBtn" class="btn btn-primary" type="button">
+          <span>+</span>
+          <span data-i18n="newCertificate">شهادة جديدة</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container no-print">
+    <!-- Main Split: Create Form + Exact Certificate Preview -->
+    <div class="workspace-grid">
+      <!-- Form Panel -->
+      <section class="panel form-panel" id="formPanel">
+        <div class="panel-header">
+          <h2 id="formHeading" data-i18n="createTitle">إنشاء شهادة صحية</h2>
+          <button id="resetFormBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="reset">مسح</button>
+        </div>
+
+        <form id="cardForm" class="card-form">
+          <input type="hidden" id="editingId" />
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="certNumber" data-i18n="certNumber">رقم الشهادة</label>
+              <input id="certNumber" type="text" placeholder="41717-1448" required />
+            </div>
+            <div class="form-group">
+              <label for="issuePlace" data-i18n="issuePlace">مكان الاصدار</label>
+              <input id="issuePlace" type="text" placeholder="أمانة مدينة الرياض" required />
+            </div>
+            <div class="form-group">
+              <label for="expiryDate" data-i18n="expiryDate">نهاية الصلاحية</label>
+              <input id="expiryDate" type="text" placeholder="06/06/1449" required />
+            </div>
+            <div class="form-group">
+              <label for="idNumber" data-i18n="idNumber">رقم الهوية</label>
+              <input id="idNumber" type="text" placeholder="2634610337" required />
+            </div>
+            <div class="form-group span-2">
+              <label for="fullName" data-i18n="fullName">الاسم</label>
+              <input id="fullName" type="text" placeholder="حميد احمد العماري" required />
+            </div>
+            <div class="form-group">
+              <label for="gender" data-i18n="gender">الجنس</label>
+              <select id="gender">
+                <option value="ذكر">ذكر</option>
+                <option value="أنثى">أنثى</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="nationality" data-i18n="nationality">الجنسية</label>
+              <input id="nationality" type="text" placeholder="اليمن" required />
+            </div>
+            <div class="form-group span-2">
+              <label for="profession" data-i18n="profession">المهنة</label>
+              <input id="profession" type="text" placeholder="عامل تعبئة وتغليف" required />
+            </div>
+            <div class="form-group span-2">
+              <label for="qrUrl" data-i18n="qrUrl">رابط رمز الاستجابة السريعة (QR URL)</label>
+              <div class="qr-input-row">
+                <input id="qrUrl" type="url" placeholder="اتركه فارغاً للتوليد التلقائي لرابط التحقق لهذه البطاقة" />
+                <label class="btn btn-outline btn-sm" for="qrImageInput" data-i18n="uploadQr">رفع صورة QR</label>
+                <input id="qrImageInput" type="file" accept="image/*" hidden />
+                <button id="clearQrImageBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="resetQr" hidden>استعادة</button>
+              </div>
+            </div>
+            <div class="form-group span-2">
+              <label for="siteBaseUrl" data-i18n="siteBaseUrl">رابط الموقع المستضاف للتحقق (اختياري عند التجربة محلياً)</label>
+              <input id="siteBaseUrl" type="url" placeholder="https://your-domain.com/" />
+            </div>
+          </div>
+
+          <div class="photo-upload-row">
+            <label class="upload-dropzone" for="photoInput">
+              <input id="photoInput" type="file" accept="image/*" hidden />
+              <span data-i18n="choosePhoto">اختر الصورة الشخصية</span>
+            </label>
+            <button id="recropPhotoBtn" class="btn btn-outline btn-sm" type="button" data-i18n="cropPhoto" hidden>قص الصورة</button>
+            <button id="clearPhotoBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="removePhoto">إزالة</button>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-lg" id="saveBtn" data-i18n="saveCard">إنشاء وحفظ الشهادة</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Exact Certificate Preview Panel -->
+      <section class="panel preview-panel">
+        <div class="panel-header">
+          <h2 data-i18n="livePreview">معاينة الشهادة</h2>
+          <div class="preview-controls">
+            <div class="segmented" aria-label="Card Language">
+              <button type="button" class="seg-btn active" data-card-lang="ar">العربية</button>
+              <button type="button" class="seg-btn" data-card-lang="en">English</button>
+            </div>
+            <div class="segmented">
+              <button type="button" class="seg-btn active" id="showFrontBtn" data-i18n="frontSide">الوجه الأمامي</button>
+              <button type="button" class="seg-btn" id="showBackBtn" data-i18n="backSide">الوجه الخلفي</button>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="openScannedViewBtn" data-i18n="testQrView">معاينة رابط QR</button>
+            <button type="button" class="btn btn-outline btn-sm" id="printCardBtn" data-i18n="printCard">طباعة / PDF</button>
+          </div>
+        </div>
+
+        <div class="preview-stage">
+          <!-- FRONT CARD (Arabic Alone or English Alone) -->
+          <article class="health-card card-lang-ar" id="cardFront" dir="rtl">
+            <div class="hc-header">
+              <div class="hc-title-block">
+                <div class="hc-ar-title">أمانة منطقة الرياض</div>
+                <div class="hc-en-title">RIYADH REGION MUNICIPALITY</div>
+              </div>
+              <div class="hc-logo">
+                <img src="logo.png" alt="Riyadh Region Municipality Logo" class="hc-logo-svg" />
+              </div>
+            </div>
+
+            <div class="hc-media-row">
+              <div class="hc-photo-box" id="previewPhotoBox">
+                <svg viewBox="0 0 80 96" class="hc-photo-placeholder" id="photoPlaceholder">
+                  <rect width="80" height="96" fill="#E9ECEF" />
+                  <circle cx="40" cy="34" r="16" fill="#ADB5BD" />
+                  <path d="M14,88 C14,66 66,66 66,88 Z" fill="#ADB5BD" />
+                </svg>
+                <img id="previewPhotoImg" alt="Holder portrait" hidden />
+              </div>
+              <div class="hc-qr-box" id="previewQrBox" aria-label="QR Code"></div>
+            </div>
+
+            <h3 class="hc-doc-heading">
+              <span class="txt-ar">شهادة صحية</span>
+              <span class="txt-en hc-doc-heading-en">HEALTH CERTIFICATE</span>
+            </h3>
+
+            <div class="hc-details-frame">
+              <div class="hc-details-group">
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">رقم الشهادة</span>
+                    <span class="txt-en">Certificate No.</span>
+                  </span>
+                  <span class="hc-value" id="prevCertNumber">41717-1448</span>
+                </div>
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">مكان الاصدار</span>
+                    <span class="txt-en">Place of Issue</span>
+                  </span>
+                  <span class="hc-value" id="prevIssuePlace">أمانة مدينة الرياض</span>
+                </div>
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">نهاية الصلاحية</span>
+                    <span class="txt-en">Expiry Date</span>
+                  </span>
+                  <span class="hc-value" id="prevExpiryDate">06/06/1449</span>
+                </div>
+              </div>
+
+              <div class="hc-metallic-divider" aria-hidden="true"></div>
+
+              <div class="hc-details-group">
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">الاسم</span>
+                    <span class="txt-en">Name</span>
+                  </span>
+                  <span class="hc-value" id="prevFullName">حميد احمد العماري</span>
+                </div>
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">رقم الهوية</span>
+                    <span class="txt-en">ID Number</span>
+                  </span>
+                  <span class="hc-value" id="prevIdNumber">2634610337</span>
+                </div>
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">الجنس</span>
+                    <span class="txt-en">Gender</span>
+                  </span>
+                  <span class="hc-value" id="prevGender">ذكر</span>
+                </div>
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">الجنسية</span>
+                    <span class="txt-en">Nationality</span>
+                  </span>
+                  <span class="hc-value" id="prevNationality">اليمن</span>
+                </div>
+                <div class="hc-row">
+                  <span class="hc-label">
+                    <span class="txt-ar">المهنة</span>
+                    <span class="txt-en">Profession</span>
+                  </span>
+                  <span class="hc-value" id="prevProfession">عامل تعبئة وتغليف</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- BACK CARD (Exact PDF Image in Arabic, Translated Text in English) -->
+          <article class="health-card health-card-back card-lang-ar" id="cardBack" dir="rtl" hidden>
+            <img src="back-page.png" alt="Certificate Back Page" class="hc-back-exact-img txt-ar" />
+            <ul class="hc-back-list txt-en">
+              <li>
+                <span class="txt-en hc-back-en">The holder of this certificate has a medical report proving freedom from infectious diseases and has received the vaccinations authorizing work in food establishments and public health.</span>
+              </li>
+              <li>
+                <span class="txt-en hc-back-en">Employing workers without health certificates or with expired certificates is punishable by law with a financial fine for each worker.</span>
+              </li>
+              <li>
+                <span class="txt-en hc-back-en">This certificate must be renewed 30 days prior to its expiry date.</span>
+              </li>
+              <li>
+                <span class="txt-en hc-back-en">This certificate is not considered proof of identity for its holder.</span>
+              </li>
+              <li>
+                <span class="txt-en hc-back-en">To verify the validity of this certificate, please visit the Riyadh Region Municipality website.</span>
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- Saved Certificates List -->
+    <section class="panel records-panel">
+      <div class="panel-header">
+        <h2 data-i18n="savedRecords">الشهادات المحفوظة</h2>
+        <div class="search-box">
+          <input id="searchInput" type="search" placeholder="بحث بالاسم، رقم الهوية، أو رقم الشهادة..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="records-table">
+          <thead>
+            <tr>
+              <th data-i18n="colPhoto">الصورة</th>
+              <th data-i18n="certNumber">رقم الشهادة</th>
+              <th data-i18n="fullName">الاسم</th>
+              <th data-i18n="idNumber">رقم الهوية</th>
+              <th data-i18n="issuePlace">مكان الاصدار</th>
+              <th data-i18n="profession">المهنة</th>
+              <th data-i18n="expiryDate">نهاية الصلاحية</th>
+              <th data-i18n="colActions">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+        <div class="empty-state" id="emptyState" hidden>
+          <p data-i18n="noRecords">لا توجد شهادات محفوظة.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Photo Crop Modal -->
+  <div id="cropModal" class="modal-backdrop no-print" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cropModalTitle">
+      <div class="modal-header">
+        <h3 id="cropModalTitle" data-i18n="cropModalTitle">قص وتعديل الصورة الشخصية</h3>
+        <button id="cropCloseBtn" class="btn btn-ghost btn-sm" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="crop-hint" data-i18n="cropHint">اسحب الصورة لتحريكها واستخدم شريط التكبير لضبط القص</p>
+        <div class="crop-stage">
+          <div class="crop-viewport" id="cropViewport">
+            <img id="cropSourceImg" alt="Crop preview" draggable="false" />
+          </div>
+        </div>
+        <div class="crop-controls">
+          <label for="cropZoom" data-i18n="zoomLabel">التكبير</label>
+          <input id="cropZoom" type="range" min="1" max="3" step="0.02" value="1" />
+          <button id="cropResetBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="resetCrop">إعادة ضبط</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cropCancelBtn" class="btn btn-ghost" type="button" data-i18n="cancel">إلغاء</button>
+        <button id="cropApplyBtn" class="btn btn-primary" type="button" data-i18n="applyCrop">اعتماد القص</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scanned QR Public Card Viewer (shown when opened via #card=...) -->
+  <section id="viewerShell" class="viewer-shell no-print" hidden>
+    <div id="viewerCards" class="viewer-cards"></div>
+  </section>
+
+  <!-- Print-only Container (renders both Front and Back cleanly) -->
+  <div id="printContainer" class="print-only" dir="rtl"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="app.js?v=24"></script>
+</body>
+</html>
